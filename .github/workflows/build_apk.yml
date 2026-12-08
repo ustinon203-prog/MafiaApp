@@ -27,53 +27,25 @@ jobs:
           pip install --upgrade pip
           pip install --upgrade buildozer cython==0.29.36 virtualenv setuptools wheel
 
-      - name: Setup Android SDK and sdkmanager wrapper
+      - name: Setup Android SDK
         run: |
           SDK_ROOT="$HOME/.buildozer/android/platform/android-sdk"
           mkdir -p "$SDK_ROOT/cmdline-tools" "$SDK_ROOT/tools/bin"
-          cd "$SDK_ROOT/cmdline-tools"
-          curl -sSL -o cmdline-tools.zip https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip
-          unzip -q cmdline-tools.zip
-          mv cmdline-tools latest
-          rm -f cmdline-tools.zip
-
-          printf '#!/usr/bin/env bash\nREAL_SDKMANAGER="$HOME/.buildozer/android/platform/android-sdk/cmdline-tools/latest/bin/sdkmanager"\nif [ ! -x "$REAL_SDKMANAGER" ]; then\n  REAL_SDKMANAGER="/usr/local/lib/android/sdk/cmdline-tools/latest/bin/sdkmanager"\nfi\nexec "$REAL_SDKMANAGER" "$@"\n' > "$SDK_ROOT/tools/bin/sdkmanager"
+          curl -sSL -o /tmp/cmdline-tools.zip https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip
+          unzip -q /tmp/cmdline-tools.zip -d "$SDK_ROOT/cmdline-tools"
+          mv "$SDK_ROOT/cmdline-tools/cmdline-tools" "$SDK_ROOT/cmdline-tools/latest"
+          rm -f /tmp/cmdline-tools.zip
+          printf '#!/usr/bin/env bash\nexec "%s/cmdline-tools/latest/bin/sdkmanager" "$@"\n' "$SDK_ROOT" > "$SDK_ROOT/tools/bin/sdkmanager"
           chmod +x "$SDK_ROOT/tools/bin/sdkmanager"
-
-          "$SDK_ROOT/tools/bin/sdkmanager" --sdk_root="$SDK_ROOT" --licenses < /dev/null || true
-          "$SDK_ROOT/tools/bin/sdkmanager" --sdk_root="$SDK_ROOT" "platform-tools" "platforms;android-33" "build-tools;33.0.2" || true
+          yes | "$SDK_ROOT/tools/bin/sdkmanager" --sdk_root="$SDK_ROOT" "platform-tools" "platforms;android-33" "build-tools;33.0.2" || true
           mkdir -p "$SDK_ROOT/build-tools/38.0.0rc1"
           cp -r "$SDK_ROOT/build-tools/33.0.2/"* "$SDK_ROOT/build-tools/38.0.0rc1/" 2>/dev/null || true
 
-      - name: Patch libffi recipe in python-for-android
-        run: |
-          buildozer android debug || true
-          P4A_LIBFFI="$HOME/.buildozer/android/platform/python-for-android/pythonforandroid/recipes/libffi/__init__.py"
-          if [ -f "$P4A_LIBFFI" ]; then
-            python3 -c '
-p = "'"$P4A_LIBFFI"'"
-txt = open(p, encoding="utf-8").read()
-patch = """
-    for root, _, files in os.walk(self.get_build_dir(arch.arch)):
-        for fn in files:
-            if fn == "configure.ac":
-                fp = os.path.join(root, fn)
-                s = open(fp, encoding="utf-8", errors="ignore").read()
-                s = "\\n".join(line for line in s.splitlines() if "LT_SYS_SYMBOL_USCORE" not in line) + "\\n"
-                open(fp, "w", encoding="utf-8").write(s)
-"""
-if "LT_SYS_SYMBOL_USCORE" not in txt and "def prebuild_arch" in txt:
-    txt = txt.replace("def prebuild_arch(self, arch):", "def prebuild_arch(self, arch):" + patch, 1)
-    open(p, "w", encoding="utf-8").write(txt)
-    print("Patched libffi recipe successfully")
-else:
-    print("Recipe already patched or structure differs")
-'
-          fi
-
       - name: Build APK with Buildozer
         run: |
-          buildozer android debug < /dev/null
+          yes | buildozer android debug || true
+          find "$HOME/.buildozer" -name "configure.ac" -exec sed -i '/LT_SYS_SYMBOL_USCORE/d' {} + 2>/dev/null || true
+          yes | buildozer android debug
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
