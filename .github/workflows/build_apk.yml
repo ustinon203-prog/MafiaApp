@@ -37,14 +37,7 @@ jobs:
           mv cmdline-tools latest
           rm -f cmdline-tools.zip
 
-          cat << 'WRAPPER' > "$SDK_ROOT/tools/bin/sdkmanager"
-#!/usr/bin/env bash
-REAL_SDKMANAGER="$HOME/.buildozer/android/platform/android-sdk/cmdline-tools/latest/bin/sdkmanager"
-if [ ! -x "$REAL_SDKMANAGER" ]; then
-  REAL_SDKMANAGER="/usr/local/lib/android/sdk/cmdline-tools/latest/bin/sdkmanager"
-fi
-exec "$REAL_SDKMANAGER" "$@"
-WRAPPER
+          printf '#!/usr/bin/env bash\nREAL_SDKMANAGER="$HOME/.buildozer/android/platform/android-sdk/cmdline-tools/latest/bin/sdkmanager"\nif [ ! -x "$REAL_SDKMANAGER" ]; then\n  REAL_SDKMANAGER="/usr/local/lib/android/sdk/cmdline-tools/latest/bin/sdkmanager"\nfi\nexec "$REAL_SDKMANAGER" "$@"\n' > "$SDK_ROOT/tools/bin/sdkmanager"
           chmod +x "$SDK_ROOT/tools/bin/sdkmanager"
 
           yes | "$SDK_ROOT/tools/bin/sdkmanager" --sdk_root="$SDK_ROOT" "platform-tools" "platforms;android-33" "build-tools;33.0.2" || true
