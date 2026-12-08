@@ -46,16 +46,26 @@ jobs:
 
       - name: Build APK with Buildozer
         run: |
-          set +e
+          mkdir -p /tmp/bin
+          cat << 'AUTORECONF_WRAP' > /tmp/bin/autoreconf
+#!/usr/bin/env bash
+LOG_FILE=$(mktemp)
+/usr/bin/autoreconf "$@" >"$LOG_FILE" 2>&1
+RC=$?
+cat "$LOG_FILE"
+if [ $RC -ne 0 ] && grep -q "LT_SYS_SYMBOL_USCORE" "$LOG_FILE"; then
+  if [ -f configure.ac ]; then
+    sed -i '/LT_SYS_SYMBOL_USCORE/d' configure.ac
+    /usr/bin/autoreconf "$@"
+    RC=$?
+  fi
+fi
+rm -f "$LOG_FILE"
+exit $RC
+AUTORECONF_WRAP
+          chmod +x /tmp/bin/autoreconf
+          export PATH="/tmp/bin:$PATH"
           yes | buildozer android debug
-          EXIT_CODE=$?
-          if [ $EXIT_CODE -ne 0 ]; then
-            find "$HOME/.buildozer" -name "configure.ac" -path "*libffi*" -exec sed -i '/LT_SYS_SYMBOL_USCORE/d' {} + 2>/dev/null || true
-            find "$HOME/.buildozer" -name "configure.ac" -path "*libffi*" -exec sed -i '/m4_pattern_forbid(\[\^_?LT_\])/d' {} + 2>/dev/null || true
-            yes | buildozer android debug
-            EXIT_CODE=$?
-          fi
-          exit $EXIT_CODE
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
