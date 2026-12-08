@@ -47,22 +47,7 @@ jobs:
       - name: Build APK with Buildozer
         run: |
           mkdir -p /tmp/bin
-          cat << 'AUTORECONF_WRAP' > /tmp/bin/autoreconf
-#!/usr/bin/env bash
-LOG_FILE=$(mktemp)
-/usr/bin/autoreconf "$@" >"$LOG_FILE" 2>&1
-RC=$?
-cat "$LOG_FILE"
-if [ $RC -ne 0 ] && grep -q "LT_SYS_SYMBOL_USCORE" "$LOG_FILE"; then
-  if [ -f configure.ac ]; then
-    sed -i '/LT_SYS_SYMBOL_USCORE/d' configure.ac
-    /usr/bin/autoreconf "$@"
-    RC=$?
-  fi
-fi
-rm -f "$LOG_FILE"
-exit $RC
-AUTORECONF_WRAP
+          echo "IyEvdXNyL2Jpbi9lbnYgYmFzaApMT0dfRklMRT0kbWt0ZW1wKQovdXNyL2Jpbi9hdXRvcmVjb25mICJARyIgPiRMb0dfRklMRSAyPiYxClJDPV8/CmNhdCAiJExPR19GSUxFIgppZiBbICRSQyAtbmUgMCBdICYmIGdyZXAgLXEgIkxUX1NZU19TWU1CT0xfVVNDT1JFIiAiJExPR19GSUxFIjsgdGhlbgogIGlmIFsgLWYgY29uZmlndXJlLmFjIF07IHRoZW4KICAgIHNlZCAtaSAnL0xUX1NZU19TWU1CT0xfVVNDT1JFL2QnIGNvbmZpZ3VyZS5hYwogICAgL3Vzci9iaW4vYXV0b3JlY29uZiAiJEAiCiAgICBSQz0kPwogIGZpCmZpCnJtIC1mICIkTE9HX0ZJTEUiCmV4aXQgJFJDCg==" | base64 -d > /tmp/bin/autoreconf
           chmod +x /tmp/bin/autoreconf
           export PATH="/tmp/bin:$PATH"
           yes | buildozer android debug
