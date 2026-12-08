@@ -46,8 +46,16 @@ jobs:
 
       - name: Build APK with Buildozer
         run: |
-          export ACLOCAL_PATH="/usr/share/aclocal"
+          set +e
           yes | buildozer android debug
+          EXIT_CODE=$?
+          if [ $EXIT_CODE -ne 0 ]; then
+            find "$HOME/.buildozer" -name "configure.ac" -path "*libffi*" -exec sed -i '/LT_SYS_SYMBOL_USCORE/d' {} + 2>/dev/null || true
+            find "$HOME/.buildozer" -name "configure.ac" -path "*libffi*" -exec sed -i '/m4_pattern_forbid(\[\^_?LT_\])/d' {} + 2>/dev/null || true
+            yes | buildozer android debug
+            EXIT_CODE=$?
+          fi
+          exit $EXIT_CODE
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
