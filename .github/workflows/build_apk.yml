@@ -39,11 +39,10 @@ jobs:
 
       - name: Build APK with Buildozer
         run: |
-          cd ~/mafia_app
           yes | buildozer android debug
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: mafia-apk
-          path: ~/mafia_app/bin/*.apk
+          path: bin/*.apk
